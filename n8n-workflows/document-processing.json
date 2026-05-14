@@ -1,0 +1,76 @@
+{
+  "name": "Document Processing Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "document-upload",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook - Document Upload",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $input.first().json;\nconst fileType = doc.file_type || 'unknown';\nconst docId = doc.doc_id;\n\n// Validate input\nif (!docId || !fileType) {\n  throw new Error('Missing doc_id or file_type');\n}\n\nreturn [{ json: { doc_id: docId, file_type: fileType, status: 'validated' } }];"
+      },
+      "id": "validate",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://api:8000/api/documents/{{ $json.doc_id }}/process",
+        "authentication": "headerAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "doc_id", "value": "={{ $json.doc_id }}" },
+            { "name": "trigger_source", "value": "n8n" }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "call-api",
+      "name": "Trigger FastAPI Processing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, doc_id: $json.doc_id, message: 'Processing started' } }}"
+      },
+      "id": "respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Webhook - Document Upload": {
+      "main": [[{ "node": "Validate Input", "type": "main", "index": 0 }]]
+    },
+    "Validate Input": {
+      "main": [
+        [{ "node": "Trigger FastAPI Processing", "type": "main", "index": 0 }]
+      ]
+    },
+    "Trigger FastAPI Processing": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["document-processing"]
+}

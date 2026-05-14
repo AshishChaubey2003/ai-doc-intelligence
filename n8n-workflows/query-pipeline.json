@@ -1,0 +1,72 @@
+{
+  "name": "Query Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "query",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-query",
+      "name": "Webhook - Query",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst query = body.query || '';\nconst docIds = body.document_ids || [];\n\nif (!query || query.trim().length < 3) {\n  throw new Error('Query too short');\n}\n\n// Log query for analytics\nconsole.log(`[QUERY] user=${body.user_id}, query=${query.substring(0,50)}`);\n\nreturn [{ json: { query, document_ids: docIds, user_id: body.user_id } }];"
+      },
+      "id": "validate-query",
+      "name": "Validate & Log Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://api:8000/api/query/internal",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "query", "value": "={{ $json.query }}" },
+            { "name": "document_ids", "value": "={{ $json.document_ids }}" },
+            { "name": "user_id", "value": "={{ $json.user_id }}" }
+          ]
+        },
+        "options": { "timeout": 30000 }
+      },
+      "id": "call-rag",
+      "name": "Call RAG Pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      },
+      "id": "respond-query",
+      "name": "Return Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Webhook - Query": {
+      "main": [[{ "node": "Validate & Log Query", "type": "main", "index": 0 }]]
+    },
+    "Validate & Log Query": {
+      "main": [[{ "node": "Call RAG Pipeline", "type": "main", "index": 0 }]]
+    },
+    "Call RAG Pipeline": {
+      "main": [[{ "node": "Return Answer", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["query-pipeline"]
+}

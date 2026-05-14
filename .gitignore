@@ -1,0 +1,39 @@
+# Environment variables — API keys
+.env
+*.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+env/
+.venv/
+
+# Node
+node_modules/
+frontend/node_modules/
+frontend/build/
+
+# Docker volumes
+docker/postgres_data/
+docker/redis_data/
+
+# Uploads
+fastapi-backend/uploads/
+*.pdf
+*.docx
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db

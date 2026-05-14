@@ -1,0 +1,71 @@
+{
+  "name": "Monitoring & Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 5 }]
+        }
+      },
+      "id": "schedule",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://api:8000/health",
+        "options": { "timeout": 5000 }
+      },
+      "id": "health-check",
+      "name": "Check API Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "healthy",
+              "operator": { "type": "string", "operation": "notEquals" }
+            }
+          ]
+        }
+      },
+      "id": "check-status",
+      "name": "Is Unhealthy?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Send alert (customize with Slack/email webhook)\nconst alertData = {\n  title: '🚨 API Health Alert',\n  message: `API is DOWN at ${new Date().toISOString()}`,\n  severity: 'critical'\n};\nconsole.error(JSON.stringify(alertData));\nreturn [{ json: alertData }];"
+      },
+      "id": "send-alert",
+      "name": "Send Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 200]
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [[{ "node": "Check API Health", "type": "main", "index": 0 }]]
+    },
+    "Check API Health": {
+      "main": [[{ "node": "Is Unhealthy?", "type": "main", "index": 0 }]]
+    },
+    "Is Unhealthy?": {
+      "main": [[{ "node": "Send Alert", "type": "main", "index": 0 }], []]
+    }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["monitoring"]
+}
